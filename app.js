@@ -243,7 +243,8 @@ function drawRibbon(){
  if(!position||displayPath.length<2)return;
  const path=new Path2D();
  const onSurface=p=>Number.isFinite(p.x+p.y)&&map.transform.isPointOnMapSurface(p);
- let previous=map.project(displayPath[0]),previousOnSurface=onSurface(previous);
+ const start=map.project(displayPath[0]);
+ let previous=start,previousOnSurface=onSurface(start);
  if(previousOnSurface)path.moveTo(previous.x,previous.y);
  for(let i=1;i<displayPath.length;i++){
   const point=map.project(displayPath[i]),visible=onSurface(point);
@@ -261,9 +262,22 @@ function drawRibbon(){
   previous=point;previousOnSurface=visible
  }
  const width=clamp(17*2**((map.getZoom()-18)*.44),5,30);
+ const outline=clamp(width*.27,3,7);
  pen.save();pen.lineJoin='round';pen.lineCap='round';
- for(let [color,extra] of [['#ffd2e1',clamp(width*.27,3,7)],[routeColor,0]]){
+ for(let [color,extra] of [['#ffd2e1',outline],[routeColor,0]]){
   pen.strokeStyle=color;pen.lineWidth=width+extra;pen.stroke(path)
+ }
+ // Keep the destination cap clear of the start fade on short routes.
+ const endClearance=previousOnSurface?Math.hypot(start.x-previous.x,start.y-previous.y)-(width+outline)/2:Infinity;
+ const radius=Math.min(clamp(width*5.7,48,140),endClearance);
+ if(onSurface(start)&&radius>1){
+  const fade=pen.createRadialGradient(start.x,start.y,0,start.x,start.y,radius);
+  fade.addColorStop(0,'rgba(0,0,0,1)');
+  fade.addColorStop(.18,'rgba(0,0,0,.94)');
+  fade.addColorStop(.64,'rgba(0,0,0,.25)');
+  fade.addColorStop(1,'rgba(0,0,0,0)');
+  pen.globalCompositeOperation='destination-out';
+  pen.fillStyle=fade;pen.fillRect(start.x-radius,start.y-radius,radius*2,radius*2)
  }
  pen.restore()
 }
