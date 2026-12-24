@@ -181,6 +181,7 @@ function camera(ms=400){
  if(!position||!follow)return;
  map.easeTo({center:position,offset:[0,Math.round(innerHeight*.245)],pitch:60,bearing:northUp?0:heading,zoom,duration:ms,essential:true})
 }
+function navSize(){return clamp(43*2**((map.getZoom()-18.45)*.33),26,54)}
 function markers(){
  const w=innerWidth,h=innerHeight;
  function edge(id,x,y){
@@ -195,6 +196,7 @@ function markers(){
  $('me').hidden=!position;
  if(position){
   const p=map.project(position);
+  $('me').style.setProperty('--nav-size',navSize()+'px');
   place('me',p.x,p.y);$('me').firstElementChild.style.transform='rotate('+(heading-map.getBearing())+'deg)'
  }
  $('end').hidden=!dest;
@@ -243,9 +245,33 @@ function drawRibbon(){
  if(!position||displayPath.length<2)return;
  const path=new Path2D();
  const onSurface=p=>Number.isFinite(p.x+p.y)&&map.transform.isPointOnMapSurface(p);
- const start=map.project(displayPath[0]);
- let previous=start,previousOnSurface=onSurface(start);
- if(previousOnSurface)path.moveTo(previous.x,previous.y);
+ const diameter=navSize(),outline=diameter*.14;
+ const roadStart=map.project(displayPath[0]),car=map.project(position),end=map.project(displayPath.at(-1));
+ const startOnSurface=onSurface(roadStart),endOnSurface=onSurface(end);
+ const gap=Math.hypot(car.x-roadStart.x,car.y-roadStart.y);
+ const endDistance=endOnSurface?Math.hypot(end.x-roadStart.x,end.y-roadStart.y):Infinity;
+ // Shift only the fading start. Ease the offset back to zero along the
+ // road so the line never needs a perpendicular connector to the car.
+ const blendLength=Math.min(diameter*3.5,endDistance*.75);
+ const shift=startOnSurface&&onSurface(car)&&gap>0?Math.min(gap,diameter*1.5,blendLength/2.5)/gap:0;
+ const dx=(car.x-roadStart.x)*shift,dy=(car.y-roadStart.y)*shift;
+ const start=shift?{x:roadStart.x+dx,y:roadStart.y+dy}:roadStart;
+ let traveled=0,previous=roadStart,previousOnSurface=startOnSurface;
+ function extend(point){
+  const length=Math.hypot(point.x-previous.x,point.y-previous.y);
+  if(shift&&traveled<blendLength&&length>0){
+   const span=Math.min(length,blendLength-traveled),steps=Math.ceil(span/5);
+   for(let i=1;i<=steps;i++){
+    const distance=span*i/steps,t=distance/length,u=(traveled+distance)/blendLength;
+    const weight=1-u*u*(3-2*u);
+    path.lineTo(previous.x+(point.x-previous.x)*t+dx*weight,previous.y+(point.y-previous.y)*t+dy*weight)
+   }
+   traveled+=length;
+   if(span===length)return
+  }
+  path.lineTo(point.x,point.y)
+ }
+ if(startOnSurface)path.moveTo(start.x,start.y);
  for(let i=1;i<displayPath.length;i++){
   const point=map.project(displayPath[i]),visible=onSurface(point);
   // Points behind a pitched camera project upside down. Clip the segment
@@ -256,21 +282,19 @@ function drawRibbon(){
     const middle=mix(near,far,.5),pixel=map.project(middle);
     if(onSurface(pixel)){near=middle;edge=pixel}else far=middle
    }
-   if(visible)path.moveTo(edge.x,edge.y);else path.lineTo(edge.x,edge.y)
+   if(visible){traveled=blendLength;path.moveTo(edge.x,edge.y)}else extend(edge)
   }
-  if(visible)path.lineTo(point.x,point.y);
+  if(visible)extend(point);
   previous=point;previousOnSurface=visible
  }
- const width=clamp(17*2**((map.getZoom()-18)*.44),5,30);
- const outline=clamp(width*.27,3,7);
  pen.save();pen.lineJoin='round';pen.lineCap='round';
- for(let [color,extra] of [['#ffd2e1',outline],[routeColor,0]]){
-  pen.strokeStyle=color;pen.lineWidth=width+extra;pen.stroke(path)
+ for(let [color,width] of [['#ffd2e1',diameter],[routeColor,diameter-outline]]){
+  pen.strokeStyle=color;pen.lineWidth=width;pen.stroke(path)
  }
  // Keep the destination cap clear of the start fade on short routes.
- const endClearance=previousOnSurface?Math.hypot(start.x-previous.x,start.y-previous.y)-(width+outline)/2:Infinity;
- const radius=Math.min(clamp(width*5.7,48,140),endClearance);
- if(onSurface(start)&&radius>1){
+ const endClearance=endOnSurface?Math.hypot(start.x-end.x,start.y-end.y)-diameter/2:Infinity;
+ const radius=Math.min(diameter*2.7,endClearance);
+ if(startOnSurface&&radius>1){
   const fade=pen.createRadialGradient(start.x,start.y,0,start.x,start.y,radius);
   fade.addColorStop(0,'rgba(0,0,0,1)');
   fade.addColorStop(.18,'rgba(0,0,0,.94)');
