@@ -17,6 +17,7 @@ function toast(s){$('message').textContent=s;clearTimeout(toastId);toastId=setTi
 const sheet=$('sheet'),input=$('query'),shade=$('shade');
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const motionDuration=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-duration'));
+const rotationDuration=motionDuration*1.5;
 const easeOut=t=>1-(1-t)**3;
 function panel(on){
  document.body.classList.toggle('open',on);sheet.inert=!on;$('grip').setAttribute('aria-expanded',String(on));
@@ -249,7 +250,7 @@ function matchRoute(p,points,index){
 const ribbon=document.createElement('canvas'),pen=ribbon.getContext('2d');
 ribbon.id='ribbon';$('wash').after(ribbon);
 let displayPath=[],motion=0,lastFix=0,raw=null,rawHeading=0;
-let gpsTarget=null,gpsVelocity=[0,0,0],gpsResponse=115,gpsFrameTime=0,gpsHeading=0;
+let gpsTarget=null,gpsVelocity=[0,0,0],gpsResponse=115,gpsFrameTime=0,gpsHeading=0,headingResponse=220;
 function drawRibbon(){
  const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio,2);
  if(ribbon.width!==Math.round(w*dpr)||ribbon.height!==Math.round(h*dpr)){
@@ -344,14 +345,14 @@ function stopMotion(){
  if(raw){position=raw;heading=rawHeading}
 }
 const angleDelta=(from,to)=>((to-from)%360+540)%360-180;
-function dampGPS(value,target,axis,time){
+function dampGPS(value,target,axis,time,response=gpsResponse){
  // Retain velocity when a new fix arrives so the marker keeps gliding
  // instead of easing to a stop at each sample.
- const error=value-target,drift=(gpsVelocity[axis]+error/gpsResponse)*time;
- const decay=Math.exp(-time/gpsResponse);
+ const error=value-target,drift=(gpsVelocity[axis]+error/response)*time;
+ const decay=Math.exp(-time/response);
  const nextError=(error+drift)*decay;
  if(nextError*error<=0){gpsVelocity[axis]=0;return target}
- gpsVelocity[axis]=(gpsVelocity[axis]-drift/gpsResponse)*decay;
+ gpsVelocity[axis]=(gpsVelocity[axis]-drift/response)*decay;
  return target+nextError
 }
 function stepGPS(time){
@@ -362,7 +363,7 @@ function stepGPS(time){
   dampGPS(position[0],position[0]+angleDelta(position[0],target[0]),0,elapsed),
   dampGPS(position[1],target[1],1,elapsed)
  ];
- heading=dampGPS(heading,heading+angleDelta(heading,gpsHeading),2,elapsed)
+ heading=dampGPS(heading,heading+angleDelta(heading,gpsHeading),2,elapsed,headingResponse)
 }
 function glideGPS(time){
  stepGPS(time);
@@ -381,14 +382,19 @@ function fix(c){
  if(Number.isFinite(c.heading)&&c.speed>1)rawHeading=c.heading;
  checkOffRoute(c);
  const hadPosition=!!position;
- if(!hadPosition||gap>5500||meters(position,[position[0]+angleDelta(position[0],next[0]),next[1]])>180||reducedMotion.matches){
+ if(!hadPosition||reducedMotion.matches){
   cancelAnimationFrame(motion);motion=0;gpsTarget=next;gpsVelocity.fill(0);
   position=next;heading=rawHeading;updatePath();camera(hadPosition?motionDuration:0);return
  }
  if(motion)stepGPS(now);
- if(!gpsTarget||c.speed>1||meters(gpsTarget,next)>=1.25)gpsTarget=next;
+ const relocate=gap>5500||meters(position,[position[0]+angleDelta(position[0],next[0]),next[1]])>180;
+ if(relocate){
+  position=gpsTarget=next;gpsVelocity[0]=gpsVelocity[1]=0;
+  camera(0)
+ }else if(!gpsTarget||c.speed>1||meters(gpsTarget,next)>=1.25)gpsTarget=next;
  gpsHeading=rawHeading;
  gpsResponse=clamp(gap*.5,115,360);
+ headingResponse=clamp(gap*.55,220,480);
  updatePath();
  if(!motion){gpsFrameTime=now;motion=requestAnimationFrame(glideGPS)}
 }
@@ -407,7 +413,7 @@ tap('gps',()=>{panel(false);follow=true;if(!position||watch==null)locate();else{
 tap('me',()=>$('gps').click());
 tap('stop',()=>{navigator.geolocation.clearWatch(watch);cancelRouting();stopMotion();raw=watch=position=null;$('gps').classList.remove('active');$('state').textContent='Location off';updatePath();panel(false)});
 tap('north',()=>{$('orientation').click()});
-tap('orientation',()=>{northUp=!northUp;$('orientation').classList.toggle('active',northUp);if(position){follow=true;camera()}else moveCamera({bearing:northUp?0:29});toast(northUp?'North up':'Heading up')});
+tap('orientation',()=>{northUp=!northUp;$('orientation').classList.toggle('active',northUp);if(position){follow=true;camera(rotationDuration)}else moveCamera({bearing:northUp?0:29},rotationDuration);toast(northUp?'North up':'Heading up')});
 for(let [id,f] of [['less',-1],['more',1]])tap(id,()=>{zoom=clamp(map.getZoom()+f*.75,3,20);if(position&&follow)camera();else moveCamera({zoom})});
 if(!document.fullscreenEnabled)$('full').hidden=true;
 tap('full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();panel(false)}catch{panel(false);toast('Full screen unavailable')}});
