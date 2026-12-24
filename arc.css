@@ -21,7 +21,7 @@ button:active{scale:.93}button:focus-visible{outline:3px solid #fa74a3}button sv
  background:#ff72a5;border:2px solid #ffd2e1;box-shadow:0 2px 7px #2d102650
 }
 #north:before,#end:before{content:'';position:absolute;inset:-8px}
-#me{width:var(--nav-size,43px);height:var(--nav-size,43px);border:1.5px solid #fff9;box-shadow:0 3px 10px #14092342}
+#me{left:0;top:0;will-change:transform;width:var(--nav-size,43px);height:var(--nav-size,43px);border:1.5px solid #fff9;box-shadow:0 3px 10px #14092342}
 #me svg{width:78%;height:78%}
 #readout{position:fixed;top:max(18px,env(safe-area-inset-top));left:max(20px,env(safe-area-inset-left));pointer-events:none;text-shadow:0 0 5px var(--halo);max-width:48vw}
 #north,#distance{font-family:Manrope,system-ui;font-weight:700;letter-spacing:-.05em}

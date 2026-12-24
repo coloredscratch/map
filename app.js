@@ -190,7 +190,8 @@ function moveCamera(options,ms=motionDuration,fly=false){
 }
 function camera(ms){
  if(!position||!follow)return;
- moveCamera({center:position,offset:[0,Math.round(innerHeight*.245)],pitch:60,bearing:northUp?0:heading,zoom},ms)
+ const offset=Math.round(innerHeight*(northUp ? .09 : .245));
+ moveCamera({center:position,offset:[0,offset],pitch:60,bearing:northUp?0:heading,zoom},ms)
 }
 function navSize(){return clamp(43*2**((map.getZoom()-18.45)*.33),26,54)}
 function markers(){
@@ -208,7 +209,8 @@ function markers(){
  if(position){
   const p=map.project(position);
   $('me').style.setProperty('--nav-size',navSize()+'px');
-  place('me',p.x,p.y);$('me').firstElementChild.style.transform='rotate('+(heading-map.getBearing())+'deg)'
+  $('me').style.transform='translate3d('+p.x+'px,'+p.y+'px,0)';
+  $('me').firstElementChild.style.transform='rotate('+(heading-map.getBearing())+'deg)'
  }
  $('end').hidden=!dest;
  if(dest){
@@ -247,6 +249,7 @@ function matchRoute(p,points,index){
 const ribbon=document.createElement('canvas'),pen=ribbon.getContext('2d');
 ribbon.id='ribbon';$('wash').after(ribbon);
 let displayPath=[],motion=0,lastFix=0,raw=null,rawHeading=0;
+let gpsTarget=null,gpsVelocity=[0,0,0],gpsResponse=115,gpsFrameTime=0,gpsHeading=0;
 function drawRibbon(){
  const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio,2);
  if(ribbon.width!==Math.round(w*dpr)||ribbon.height!==Math.round(h*dpr)){
@@ -316,7 +319,7 @@ function drawRibbon(){
  }
  pen.restore()
 }
-function updatePath(showDistance=true){
+function updatePath(showDistance=true,render=true){
  if(!ready)return;
  const routeMatch=position&&matchRoute(position,route,routeIndex);
  displayPath=routeMatch?[routeMatch.point,...route.slice(routeMatch.index+1)]:[];
@@ -326,7 +329,7 @@ function updatePath(showDistance=true){
   for(let i=1;i<displayPath.length;i++)len+=meters(displayPath[i-1],displayPath[i]);
   $('distance').textContent=!routeMatch?'':len<12?'Arrived':len<161?Math.round(len*3.281)+' ft':(len/1609.344).toFixed(2)+' mi';
  }
- markers();drawRibbon()
+ if(render){markers();drawRibbon()}
 }
 function checkOffRoute(c){
  if(route.length<2)return;
@@ -337,31 +340,57 @@ function checkOffRoute(c){
 }
 function stopMotion(){
  cancelAnimationFrame(motion);motion=0;lastFix=0;
+ gpsTarget=null;gpsVelocity.fill(0);
  if(raw){position=raw;heading=rawHeading}
 }
+const angleDelta=(from,to)=>((to-from)%360+540)%360-180;
+function dampGPS(value,target,axis,time){
+ // Retain velocity when a new fix arrives so the marker keeps gliding
+ // instead of easing to a stop at each sample.
+ const error=value-target,drift=(gpsVelocity[axis]+error/gpsResponse)*time;
+ const decay=Math.exp(-time/gpsResponse);
+ const nextError=(error+drift)*decay;
+ if(nextError*error<=0){gpsVelocity[axis]=0;return target}
+ gpsVelocity[axis]=(gpsVelocity[axis]-drift/gpsResponse)*decay;
+ return target+nextError
+}
+function stepGPS(time){
+ const target=gpsTarget;
+ const elapsed=Math.max(0,time-gpsFrameTime);
+ gpsFrameTime=Math.max(gpsFrameTime,time);
+ position=[
+  dampGPS(position[0],position[0]+angleDelta(position[0],target[0]),0,elapsed),
+  dampGPS(position[1],target[1],1,elapsed)
+ ];
+ heading=dampGPS(heading,heading+angleDelta(heading,gpsHeading),2,elapsed)
+}
+function glideGPS(time){
+ stepGPS(time);
+ const target=gpsTarget;
+ const atTarget=meters(position,[position[0]+angleDelta(position[0],target[0]),target[1]])<.02
+  &&Math.abs(angleDelta(heading,gpsHeading))<.1;
+ if(atTarget){position=target;heading=gpsHeading;gpsVelocity.fill(0)}
+ const track=follow&&!map.isMoving();
+ updatePath(atTarget,!track);
+ if(track)camera(0);
+ motion=atTarget?0:requestAnimationFrame(glideGPS)
+}
 function fix(c){
- const now=performance.now(),prev=position,next=[c.longitude,c.latitude],gap=now-lastFix;
+ const now=performance.now(),next=[c.longitude,c.latitude],gap=now-lastFix;
  raw=next;lastFix=now;
  if(Number.isFinite(c.heading)&&c.speed>1)rawHeading=c.heading;
  checkOffRoute(c);
- cancelAnimationFrame(motion);
- if(!prev||gap>5500||meters(prev,next)>180||reducedMotion.matches){
-  position=next;heading=rawHeading;motion=0;updatePath();camera(prev?motionDuration:0);return
+ const hadPosition=!!position;
+ if(!hadPosition||gap>5500||meters(position,[position[0]+angleDelta(position[0],next[0]),next[1]])>180||reducedMotion.matches){
+  cancelAnimationFrame(motion);motion=0;gpsTarget=next;gpsVelocity.fill(0);
+  position=next;heading=rawHeading;updatePath();camera(hadPosition?motionDuration:0);return
  }
- const delta=(((rawHeading-heading)%360+540)%360)-180,initial=heading;
- const duration=clamp(gap,250,1450);
- const target=meters(prev,next)<1.25&&!(c.speed>1)?prev:next;
- const tick=time=>{
-  if(!position)return;
-  const t=clamp((time-now)/duration,0,1),progress=t*.76+.24*t*t*(3-2*t);
-  position=mix(prev,target,progress);heading=initial+delta*progress;
-  updatePath(t===1);
-  if(follow&&!map.isZooming()&&!map.isRotating()&&!map.isMoving())camera(0);
-  if(t<1)motion=requestAnimationFrame(tick);
-  else motion=0
- };
- // Refresh the distance on GPS fixes and at the end of each animation.
- updatePath();motion=requestAnimationFrame(tick)
+ if(motion)stepGPS(now);
+ if(!gpsTarget||c.speed>1||meters(gpsTarget,next)>=1.25)gpsTarget=next;
+ gpsHeading=rawHeading;
+ gpsResponse=clamp(gap*.5,115,360);
+ updatePath();
+ if(!motion){gpsFrameTime=now;motion=requestAnimationFrame(glideGPS)}
 }
 function locate(){
  if(!navigator.geolocation){$('state').textContent='Location unavailable';return}
