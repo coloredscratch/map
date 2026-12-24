@@ -7,10 +7,10 @@ function installSightings(map){
  const notice=document.getElementById('sightings-notice');
  const disclaimer=document.getElementById('sightings-disclaimer');
  const markers=new Map(),refreshMs=20000;
- let snapshot=null,request=null,timer=0,nextRequest=0,availability='Checking for sightings…';
+ let snapshot=null,request=null,timer=0,nextRequest=0,availability='';
 
  function render(){
-  const maxDistance=Number(radius.value);
+  const maxDistance=Number(radius.querySelector('input:checked').value);
   const now=snapshot?snapshot.serverTime+(performance.now()-snapshot.receivedAt)/1000:0;
   const active=new Set();
   for(const report of snapshot?.reports??[]){
@@ -43,8 +43,9 @@ function installSightings(map){
   notice.hidden=!active.size;
   disclaimer.textContent=active.size?snapshot.disclaimer:'';
   const message=active.size?active.size+(active.size===1?' unverified sighting':' unverified sightings'):
-   snapshot?'No active reports within this radius.':availability;
+   snapshot?'':availability;
   if(status.textContent!==message)status.textContent=message
+  status.hidden=!enabled.checked||!message
  }
 
  async function refresh(){
@@ -93,13 +94,13 @@ function installSightings(map){
 
  function sync(){
   clearInterval(timer);timer=0;
-  status.hidden=!enabled.checked;
+  radius.hidden=!enabled.checked;
   radius.disabled=!enabled.checked;
   if(!enabled.checked||document.hidden){
    request?.abort();request=null;snapshot=null;render();
    return
   }
-  availability='Checking for sightings…';
+  availability='';
   render();void refresh();
   timer=setInterval(()=>{render();void refresh()},1000)
  }

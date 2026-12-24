@@ -52,13 +52,30 @@ aside button:hover:not(#handle){background:#ffbbd473}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 #ribbon{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#sheet{border-radius:36px}form{border-radius:28px}
 #cancel,#erase{background:var(--well);box-shadow:inset 0 0 0 1px var(--hair)}#erase{width:34px;height:34px;margin-right:4px}#cancel{width:40px;height:40px}#trip{gap:10px}#go svg{fill:currentColor;stroke-width:1.6}#actions button{background:var(--well)}#actions button.active{background:#ffacc8}#results button,#stop{border-radius:24px}#end{box-shadow:0 0 0 2px #fff5,0 2px 7px #2d102650}#me{z-index:0}#sheet{border-radius:38px}
-#sightings-settings,#camera-settings{margin-top:14px;padding-top:12px;border-top:1px solid var(--hair);font-size:13px}
-.sightings-options{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px}
-.sightings-options label{display:flex;align-items:center;gap:6px}
-#sightings-enabled,#cameras-enabled{appearance:auto;width:17px;height:17px;margin:0;accent-color:var(--accent)}
-#sightings-radius{padding:5px 7px;border:1px solid var(--hair);border-radius:9px;background:var(--well);color:var(--ink);font:inherit}
-#sightings-radius option{background:#f5f0eb;color:#252331}
-#sightings-settings p,#camera-settings p{margin:6px 0 0;font-size:12px}
+.map-overlays{margin-top:14px;padding:4px 12px;background:var(--well);border:1px solid var(--hair);border-radius:23px;font-size:14px}
+.overlay-toggle{display:flex;min-height:43px;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
+.overlay-toggle + .overlay-toggle{border-top:1px solid var(--hair)}
+.overlay-toggle input{
+ appearance:none;flex:none;width:37px;height:22px;margin:0;border-radius:14px;
+ background:#817b87;border:1px solid var(--hair);cursor:pointer;
+ transition:background var(--motion-feedback) var(--motion-ease)
+}
+.overlay-toggle input::before{
+ content:'';display:block;width:16px;height:16px;margin:2px;border-radius:50%;background:white;
+ transition:translate var(--motion-feedback) var(--motion-ease)
+}
+.overlay-toggle input:checked{background:#a9335a}
+.overlay-toggle input:checked::before{translate:15px 0}
+.overlay-toggle input:focus-visible,.radius-options input:focus-visible+span{outline:2px solid #fa74a3;outline-offset:2px}
+#sightings-radius{min-width:0;margin:0 0 8px;padding:0;border:0}
+#sightings-radius legend{padding:0;margin-bottom:4px;font-size:12px}
+.radius-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:3px;border:1px solid var(--hair);border-radius:17px}
+.radius-options label{position:relative;cursor:pointer}
+.radius-options input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.radius-options span{display:grid;min-height:34px;place-items:center;border-radius:13px;font-size:13px}
+.radius-options input:checked+span{color:#362435;background:#ffacc8}
+.overlay-status{margin:0 0 7px;font-size:12px}
+#help a{color:inherit}
 #sightings-notice{
  position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(46px + var(--safe));
  max-width:min(320px,calc(100vw - 24px));padding:7px 10px;border:1px solid var(--hair);
@@ -81,15 +98,14 @@ aside button:hover:not(#handle){background:#ffbbd473}
 .sighting-popup .maplibregl-popup-close-button{color:var(--ink)}
 @media(prefers-reduced-motion:reduce){.sighting-dot::before{animation:none}}
 
-#camera-settings label{display:flex;align-items:center;gap:6px}
-#camera-settings a{color:inherit}
 .flock-camera{
- width:32px;height:32px;position:absolute;background:transparent;color:#344d41;
- filter:drop-shadow(0 1px 1px #16191460)
+ width:34px;height:34px;position:absolute;background:transparent;color:#2b463a;
+ filter:drop-shadow(0 1px 1px #171c1755)
 }
 .flock-camera::before,.flock-camera::after,.flock-camera-mount{
- content:'';position:absolute;background:#bfe5c8;border:1.5px solid currentColor;pointer-events:none
+ content:'';position:absolute;box-sizing:border-box;background:#c5e9cd;
+ border:1.5px solid currentColor;pointer-events:none
 }
-.flock-camera::before{width:7px;height:8px;left:19px;top:11px;border-radius:2px;transform:skewY(-15deg)}
-.flock-camera::after{width:15px;height:10px;left:5px;top:9px;border-radius:3px}
-.flock-camera-mount{width:4px;height:9px;left:12px;top:17px;border-radius:0 0 2px 2px}
+.flock-camera::before{width:7px;height:10px;left:22px;top:8px;border-radius:2px 4px 4px 2px;rotate:-15deg}
+.flock-camera::after{width:21px;height:11px;left:5px;top:10px;border-radius:5px 3px 3px 5px;rotate:-15deg}
+.flock-camera-mount{width:5px;height:10px;left:13px;top:19px;border-radius:0 0 3px 3px}

@@ -20,20 +20,24 @@
 <div id="results"></div>
 <section id="trip" hidden><div><strong id="title"></strong><div id="details"></div></div><button id="go" aria-label="Get driving route"></button><button id="cancel" aria-label="Clear destination"></button></section>
 <div id="actions"><button id="gps" aria-label="Locate me"></button><button id="orientation" aria-label="Toggle north up"></button><button id="less" aria-label="Zoom out"></button><button id="more" aria-label="Zoom in"></button><button id="full" aria-label="Full screen"></button><button id="about" aria-label="Map and privacy information"></button></div>
-<section id="sightings-settings" aria-label="Police sightings">
- <div class="sightings-options">
-  <label for="sightings-enabled"><input id="sightings-enabled" type="checkbox" autocomplete="off"> Police sightings</label>
-  <label for="sightings-radius">Radius <select id="sightings-radius" disabled>
-   <option value="500">500 m</option><option value="1000">1 km</option><option value="2000" selected>2 km</option><option value="3000">3 km</option>
-  </select></label>
- </div>
- <p>Shares the map center with the feed provider. Radius filters the feed’s 3 km lookup.</p>
- <p id="sightings-status" role="status" hidden></p>
+<section class="map-overlays" aria-label="Map overlays">
+ <label class="overlay-toggle" title="Shares the approximate map center with the sightings provider">
+  Police sightings <input id="sightings-enabled" type="checkbox" role="switch" autocomplete="off" aria-describedby="overlay-privacy">
+ </label>
+ <fieldset id="sightings-radius" hidden disabled>
+  <legend>Search radius</legend>
+  <div class="radius-options">
+   <label><input type="radio" name="sightings-radius" value="402"><span>¼ mi</span></label>
+   <label><input type="radio" name="sightings-radius" value="805"><span>½ mi</span></label>
+   <label><input type="radio" name="sightings-radius" value="1609" checked><span>1 mi</span></label>
+   <label title="3 km provider limit"><input type="radio" name="sightings-radius" value="3000" aria-label="About 1.9 miles, provider limit"><span>1.9 mi</span></label>
+  </div>
+ </fieldset>
+ <p class="overlay-status" id="sightings-status" role="status" hidden></p>
+ <label class="overlay-toggle" title="Loads community-mapped cameras near the map center">
+  Flock cameras <input id="cameras-enabled" type="checkbox" role="switch" autocomplete="off" aria-describedby="overlay-privacy">
+ </label>
+ <p class="overlay-status" id="camera-status" role="status" hidden></p>
 </section>
-<section id="camera-settings" aria-label="Flock cameras">
- <label for="cameras-enabled"><input id="cameras-enabled" type="checkbox" autocomplete="off"> Flock cameras</label>
- <p>Loads mapped cameras near the map center from Overpass. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></p>
- <p id="camera-status" role="status" hidden></p>
-</section>
-<div id="help" hidden>Map tiles reveal the area you view. Photon receives your search and an approximate search area based on your location or map view. OSRM receives route endpoints when you start a route and when navigation reroutes. No traffic or spoken directions. <button id="stop">Stop GPS</button></div>
+<div id="help" hidden>Map tiles reveal the area you view. Photon receives your search and an approximate search area based on your location or map view. OSRM receives route endpoints when you start a route and when navigation reroutes. <span id="overlay-privacy">Enabling a map overlay shares the approximate map center with its provider. Police sightings use Troy I. Lien’s 3 km feed. Camera locations use Overpass. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>.</span> No traffic or spoken directions. <button id="stop">Stop GPS</button></div>
 </aside><script src="map.js"></script><script src="sightings.js"></script><script src="cameras.js"></script><script src="app.js"></script></body></html>

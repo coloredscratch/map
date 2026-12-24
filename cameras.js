@@ -8,6 +8,7 @@ function installCameras(map){
 
  function show(message){
   if(status.textContent!==message)status.textContent=message
+  status.hidden=!enabled.checked||!message
  }
 
  function render(center){
@@ -83,8 +84,7 @@ function installCameras(map){
   if(needsUpdate&&now>=nextRequest&&!request)void load(center);
   const count=render(center);
   show(count?count+(count===1?' mapped camera nearby':' mapped cameras nearby'):
-   failed?'Camera data is temporarily unavailable.':
-   needsUpdate?'Waiting for camera data…':'No Flock cameras mapped nearby.')
+   failed?'Camera data is temporarily unavailable.':'')
  }
 
  function sync(){
