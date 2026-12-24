@@ -37,8 +37,10 @@ for(let k of ['grip','handle']){
 }
 tap('shade',()=>panel(false));tap('end',()=>panel(true));tap('about',()=>{$('help').hidden=!$('help').hidden;if(!$('help').hidden)$('help').scrollIntoView({block:'nearest'})});
 onkeydown=e=>{if(e.key==='Escape')panel(false)};
-let dark,position=null,dest=null,route=[],heading=0,northUp=false,follow=true,watch=null,ready=false,seq=0,queued=false,zoom=18.45,map,routeIndex=0;
+let dark,position=null,dest=null,route=[],heading=0,northUp=false,follow=true,watch=null,ready=false,searchSeq=0,queued=false,zoom=18.45,map,routeIndex=0;
+let routeRequest=null,offRouteFixes=0,lastRouteRequest=-Infinity,routeMatch=null;
 const deg=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const routeColor='#ff72a5';
 function palette(){
  let h=new Date().getHours(),n=h<7||h>=19;if(n===dark)return;
  dark=n;document.body.classList.toggle('night',n);
@@ -191,13 +193,16 @@ function markers(){
  let angle=-map.getBearing()*deg;
  const n=edge('north',w/2+Math.sin(angle),h/2-Math.cos(angle));
  $('me').hidden=!position;
- if(position){const p=map.project(position);place('me',p.x,p.y);$('me').firstElementChild.style.transform='rotate('+(heading-map.getBearing())+'deg)'}
+ if(position){
+  const p=map.project(routeMatch?.distance<=22?routeMatch.point:position);
+  place('me',p.x,p.y);$('me').firstElementChild.style.transform='rotate('+(heading-map.getBearing())+'deg)'
+ }
  $('end').hidden=!dest;
  if(dest){
- const c=map.getCenter(),lon=((dest.xy[0]-c.lng+540)%360)-180;
- let a=Math.atan2(lon*Math.cos(c.lat*deg),dest.xy[1]-c.lat)+angle;
- const target=map.project([c.lng+lon,dest.xy[1]]);
- const visible=target.x>=14&&target.x<=w-14&&target.y>=14&&target.y<=h-14&&map.getBounds().contains([c.lng+lon,dest.xy[1]]);
+ const end=route.at(-1)||dest.xy,c=map.getCenter(),lon=((end[0]-c.lng+540)%360)-180;
+ let a=Math.atan2(lon*Math.cos(c.lat*deg),end[1]-c.lat)+angle;
+ const target=map.project([c.lng+lon,end[1]]);
+ const visible=target.x>=14&&target.x<=w-14&&target.y>=14&&target.y<=h-14&&map.getBounds().contains([c.lng+lon,end[1]]);
  let e;
  if(visible){
   e=[target.x,target.y];place('end',...e)
@@ -206,24 +211,27 @@ function markers(){
   const forward=dx*Math.sin(a)-dy*Math.cos(a)>0;
   e=forward&&Number.isFinite(dx+dy)?edge('end',target.x,target.y):edge('end',w/2+Math.sin(a),h/2-Math.cos(a))
  }
- const marker=position&&map.project(position);
- $('end').classList.toggle('arrived',!!marker&&visible&&Math.hypot(marker.x-target.x,marker.y-target.y)<19);
+ const lastSegment=displayPath.at(-2);
+ $('end').classList.toggle('route-cap',visible&&!!lastSegment&&
+  displayPath.at(-1)===end&&meters(lastSegment,end)>.03);
  if(Math.hypot(n[0]-e[0],n[1]-e[1])<35){
  if(n[1]<40||n[1]>h-60)place('north',n[0]+(n[0]>w/2?-44:44),n[1]);
  else place('north',n[0],n[1]+(n[1]>h/2?-44:44))}
  }
 }
 function meters(a,b){return 111195*Math.hypot((a[0]-b[0])*Math.cos(b[1]*deg),a[1]-b[1])}
-function cutPath(p,points,from=Math.max(0,routeIndex-2)){
- let best=Infinity,nearest=points[0],idx=routeIndex;
+function matchRoute(p,points,index){
+ let best=null,ahead=0;
  const k=Math.cos(p[1]*deg);
- for(let i=from;i<points.length-1;i++){
+ // Match near the current progress so crossings and later parallel roads
+ // cannot trim away the intervening turns.
+ for(let i=Math.max(0,index-2);i<points.length-1&&ahead<150;i++){
   let a=points[i],b=points[i+1],x=(b[0]-a[0])*k,y=b[1]-a[1],t=clamp(((p[0]-a[0])*k*x+(p[1]-a[1])*y)/(x*x+y*y||1),0,1);
-  let hit=[a[0]+t*(b[0]-a[0]),a[1]+t*y],d=meters(hit,p);
-  if(d<best){best=d;nearest=hit;idx=i}
+  const hit=mix(a,b,t),distance=meters(hit,p);
+  if(!best||distance<best.distance)best={point:hit,distance,index:i};
+  if(i>=index)ahead+=meters(i===index?hit:a,b)
  }
- routeIndex=idx;
- return [p,nearest,...points.slice(idx+1)].filter((v,i,l)=>!i||meters(v,l[i-1])>.03)
+ return best
 }
 const ribbon=document.createElement('canvas'),pen=ribbon.getContext('2d');
 ribbon.id='ribbon';$('wash').after(ribbon);
@@ -235,35 +243,50 @@ function drawRibbon(){
  }
  pen.setTransform(dpr,0,0,dpr,0,0);pen.clearRect(0,0,w,h);
  if(!position||displayPath.length<2)return;
- const pts=[];
- for(let p of displayPath){
-  let px=map.project(p);pts.push(px);
-  if(follow&&pts.length>2&&(px.y< -h||px.y>2*h||px.x< -w||px.x>2*w))break
+ const path=new Path2D();
+ const onSurface=p=>Number.isFinite(p.x+p.y)&&map.transform.isPointOnMapSurface(p);
+ let previous=map.project(displayPath[0]),previousOnSurface=onSurface(previous);
+ if(previousOnSurface)path.moveTo(previous.x,previous.y);
+ for(let i=1;i<displayPath.length;i++){
+  const point=map.project(displayPath[i]),visible=onSurface(point);
+  // Points behind a pitched camera project upside down. Clip the segment
+  // before stroking it so it cannot form a straight line across the map.
+  if(visible!==previousOnSurface){
+   let near=displayPath[visible?i:i-1],far=displayPath[visible?i-1:i],edge=visible?point:previous;
+   for(let n=0;n<12;n++){
+    const middle=mix(near,far,.5),pixel=map.project(middle);
+    if(onSurface(pixel)){near=middle;edge=pixel}else far=middle
+   }
+   if(visible)path.moveTo(edge.x,edge.y);else path.lineTo(edge.x,edge.y)
+  }
+  if(visible)path.lineTo(point.x,point.y);
+  previous=point;previousOnSurface=visible
  }
- const path=new Path2D();path.moveTo(pts[0].x,pts[0].y);
- for(let i=1;i<pts.length;i++)path.lineTo(pts[i].x,pts[i].y);
  const width=clamp(17*2**((map.getZoom()-18)*.44),5,30);
  pen.save();pen.lineJoin='round';pen.lineCap='round';
- for(let [color,extra] of [['#ffd2e1',clamp(width*.27,3,7)],['#ff72a5',0]]){
+ for(let [color,extra] of [['#ffd2e1',clamp(width*.27,3,7)],[routeColor,0]]){
   pen.strokeStyle=color;pen.lineWidth=width+extra;pen.stroke(path)
- }
- const first=pts[0],last=pts.at(-1),length=Math.hypot(first.x-last.x,first.y-last.y);
- pen.globalCompositeOperation='destination-out';
- for(let p of [first,last]){
-  const r=Math.min(Math.max(12,length*.46),clamp(width*5.7,48,140));
-  let grad=pen.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
-  grad.addColorStop(0,'rgba(0,0,0,1)');grad.addColorStop(.18,'rgba(0,0,0,.94)');grad.addColorStop(.64,'rgba(0,0,0,.25)');grad.addColorStop(1,'rgba(0,0,0,0)');
-  pen.fillStyle=grad;pen.fillRect(p.x-r,p.y-r,r*2,r*2)
  }
  pen.restore()
 }
-function updatePath(){
+function updatePath(showDistance=true){
  if(!ready)return;
- if(!position||route.length<2){displayPath=[];$('distance').textContent='';drawRibbon();return}
- const points=cutPath(position,route);let len=0;
- for(let i=1;i<points.length;i++)len+=meters(points[i-1],points[i]);
- $('distance').textContent=len<12?'Arrived':len<161?Math.round(len*3.281)+' ft':(len/1609.344).toFixed(2)+' mi';
- displayPath=roundLine(points,10);drawRibbon()
+ routeMatch=position&&matchRoute(position,route,routeIndex);
+ displayPath=routeMatch?[routeMatch.point,...route.slice(routeMatch.index+1)]:[];
+ if(routeMatch?.distance<=22)routeIndex=routeMatch.index;
+ if(showDistance){
+  let len=routeMatch?.distance||0;
+  for(let i=1;i<displayPath.length;i++)len+=meters(displayPath[i-1],displayPath[i]);
+  $('distance').textContent=!routeMatch?'':len<12?'Arrived':len<161?Math.round(len*3.281)+' ft':(len/1609.344).toFixed(2)+' mi';
+ }
+ markers();drawRibbon()
+}
+function checkOffRoute(c){
+ if(route.length<2)return;
+ const match=matchRoute(raw,route,routeIndex);
+ const tolerance=Math.max(30,(c.accuracy||0)+10);
+ offRouteFixes=c.accuracy<=50&&match.distance>tolerance?offRouteFixes+1:0;
+ if(offRouteFixes>=2&&!routeRequest&&performance.now()-lastRouteRequest>=15000)routeTo(true)
 }
 function stopMotion(){
  cancelAnimationFrame(motion);motion=0;lastFix=0;
@@ -273,9 +296,10 @@ function fix(c){
  const now=performance.now(),prev=position,next=[c.longitude,c.latitude],gap=now-lastFix;
  raw=next;lastFix=now;
  if(Number.isFinite(c.heading)&&c.speed>1)rawHeading=c.heading;
+ checkOffRoute(c);
  cancelAnimationFrame(motion);
  if(!prev||route.length<2||gap>5500||meters(prev,next)>180||matchMedia('(prefers-reduced-motion: reduce)').matches){
-  position=next;heading=rawHeading;camera(prev?650:0);markers();updatePath();return
+  position=next;heading=rawHeading;updatePath();camera(prev?650:0);return
  }
  const delta=(((rawHeading-heading)%360+540)%360)-180,initial=heading;
  const duration=clamp(gap,250,1450);
@@ -284,14 +308,12 @@ function fix(c){
   if(!position||!route.length)return;
   const t=clamp((time-now)/duration,0,1),progress=t*.76+.24*t*t*(3-2*t);
   position=mix(prev,target,progress);heading=initial+delta*progress;
-  const nearby=cutPath(position,route.slice(0,routeIndex+85));
-  displayPath=roundLine(nearby,10);
+  updatePath(false);
   if(follow&&!map.isZooming()&&!map.isRotating()&&!map.isMoving())camera(0);
-  else {markers();drawRibbon()}
   if(t<1)motion=requestAnimationFrame(tick);
-  else{motion=0;updatePath();markers()}
+  else{motion=0;updatePath()}
  };
- // Recompute progress once per fix, then animate only the visible start.
+ // Refresh the distance on GPS fixes and at the end of each animation.
  updatePath();motion=requestAnimationFrame(tick)
 }
 function locate(){
@@ -307,47 +329,81 @@ function locate(){
 }
 tap('gps',()=>{panel(false);follow=true;if(!position||watch==null)locate();else{camera();$('gps').classList.add('active')}});
 tap('me',()=>$('gps').click());
-tap('stop',()=>{navigator.geolocation.clearWatch(watch);stopMotion();raw=watch=position=null;queued=false;$('gps').classList.remove('active');$('state').textContent='Location off';markers();updatePath();panel(false)});
+tap('stop',()=>{navigator.geolocation.clearWatch(watch);cancelRouting();stopMotion();raw=watch=position=null;$('gps').classList.remove('active');$('state').textContent='Location off';updatePath();panel(false)});
 tap('north',()=>{$('orientation').click()});
 tap('orientation',()=>{northUp=!northUp;$('orientation').classList.toggle('active',northUp);if(position){follow=true;camera()}else map.easeTo({bearing:northUp?0:29});toast(northUp?'North up':'Heading up')});
 for(let [id,f] of [['less',-1],['more',1]])tap(id,()=>{zoom=clamp(map.getZoom()+f*.75,3,20);if(position&&follow)camera(200);else map.easeTo({zoom,duration:200})});
 if(!document.fullscreenEnabled)$('full').hidden=true;
 tap('full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();panel(false)}catch{panel(false);toast('Full screen unavailable')}});
 function result(t){let p=document.createElement('p');p.textContent=t;$('results').replaceChildren(p)}
+function cancelRouting(){
+ routeRequest?.abort();routeRequest=null;queued=false;offRouteFixes=0;lastRouteRequest=-Infinity
+}
 function choose(xy,name){
- stopMotion();seq++;queued=false;dest={xy,name};route=[];routeIndex=0;$('trip').hidden=false;$('results').replaceChildren();$('title').textContent=name;
+ stopMotion();cancelRouting();searchSeq++;dest={xy,name};route=[];routeIndex=0;$('trip').hidden=false;$('results').replaceChildren();$('title').textContent=name;
  $('details').textContent=position?'Ready to route':'Location needed for routing';input.value='';$('erase').hidden=true;updatePath();markers();
  if(!position){map.flyTo({center:xy,zoom:17,duration:800})}
 }
-tap('cancel',()=>{stopMotion();seq++;queued=false;dest=null;route=[];$('trip').hidden=true;updatePath();markers()});
-input.oninput=()=>{$('erase').hidden=!input.value;seq++;$('results').replaceChildren()};
+tap('cancel',()=>{stopMotion();cancelRouting();searchSeq++;dest=null;route=[];$('trip').hidden=true;updatePath();markers()});
+input.oninput=()=>{$('erase').hidden=!input.value;searchSeq++;$('results').replaceChildren()};
 tap('erase',()=>{input.value='';input.oninput();input.focus()});
+async function findPlaces(query,[lon,lat],ticket){
+ const params=new URLSearchParams({q:query,limit:12,lon,lat,zoom:12});
+ const latSpan=.45,lonSpan=latSpan/Math.max(.01,Math.cos(lat*deg));
+ const search=async()=>{
+  const response=await fetch('https://photon.komoot.io/api/?'+params,{signal:AbortSignal.timeout(12000)});
+  if(!response.ok)throw Error('Place search failed');
+  return (await response.json()).features;
+ };
+ if(lon-lonSpan>=-180&&lon+lonSpan<=180){
+  params.set('bbox',[lon-lonSpan,Math.max(-90,lat-latSpan),lon+lonSpan,Math.min(90,lat+latSpan)].join(','));
+  const local=await search();
+  if(local.length||ticket!==searchSeq)return local;
+  params.delete('bbox')
+ }
+ return search()
+}
 document.querySelector('form').onsubmit=async e=>{
- e.preventDefault();let s=input.value.trim(),ticket=++seq;if(!s)return;
+ e.preventDefault();let s=input.value.trim(),ticket=++searchSeq;if(!s)return;
  let pair=s.split(',').map(v=>v.trim());
  if(pair.length===2&&pair.every(Boolean)&&Math.abs(+pair[0])<=90&&Math.abs(+pair[1])<=180)return choose([+pair[1],+pair[0]],s);
  result('Searching…');
  try{
- let data=await (await fetch('https://photon.komoot.io/api/?limit=5&q='+encodeURIComponent(s),{signal:AbortSignal.timeout(12000)})).json();
- if(ticket!==seq)return;
- $('results').replaceChildren();if(!data.features.length)return result('No places found. Try a city or coordinates.');
- for(let f of data.features){let p=f.properties,b=document.createElement('button'),name=[p.name,[p.housenumber,p.street].filter(Boolean).join(' '),p.city,p.state,p.country].filter(Boolean).join(', ');
+ const origin=(raw||map.getCenter().wrap().toArray()).map(value=>+value.toFixed(2));
+ const places=await findPlaces(s,origin,ticket);
+ if(ticket!==searchSeq)return;
+ $('results').replaceChildren();if(!places.length)return result('No places found. Try a city or coordinates.');
+ for(let f of places){let p=f.properties,b=document.createElement('button'),name=[...new Set([p.name,[p.housenumber,p.street].filter(Boolean).join(' '),p.district,p.city||p.town||p.village||p.county,p.state,p.country].filter(Boolean))].join(', ');
  b.innerHTML=icon('pin');b.append(document.createTextNode(name));b.onclick=()=>choose(f.geometry.coordinates,name);$('results').append(b)}
  input.blur()
- }catch{if(ticket===seq)result('Search unavailable. Try latitude, longitude.')}
+ }catch{if(ticket===searchSeq)result('Search unavailable. Try latitude, longitude.')}
 };
-async function routeTo(){
- if(!dest)return;
+async function routeTo(rerouting=false){
+ if(!dest||routeRequest)return;
  if(!position){queued=true;$('details').textContent='Waiting for GPS';locate();panel(false);return}
- const ticket=++seq;$('details').textContent='Finding route…';
+ const request=new AbortController(),origin=raw||position;
+ routeRequest=request;lastRouteRequest=performance.now();offRouteFixes=0;
+ const timeout=setTimeout(()=>request.abort(),18000);
+ $('details').textContent=rerouting?'Updating route…':'Finding route…';
  try{
- let res=await (await fetch('https://router.project-osrm.org/route/v1/driving/'+position.join(',')+';'+dest.xy.join(',')+'?overview=full&geometries=geojson',{signal:AbortSignal.timeout(18000)})).json();
- if(ticket!==seq||!position||!dest)return;if(!res.routes?.length)throw Error();
- route=res.routes[0].geometry.coordinates;routeIndex=0;follow=true;lastFix=performance.now();
- $('details').textContent=Math.ceil(res.routes[0].duration/60)+' min · driving';updatePath();camera();panel(false)
- }catch{if(ticket===seq){$('details').textContent='No route available. Try again.';panel(true)}}
+ const response=await fetch('https://router.project-osrm.org/route/v1/driving/'+origin.join(',')+';'+dest.xy.join(',')+'?overview=full&geometries=geojson&radiuses=120;250',{signal:request.signal});
+ const data=await response.json(),trip=data.routes?.[0],points=trip?.geometry?.coordinates;
+ if(routeRequest!==request)return;
+ if(!response.ok||data.code!=='Ok'||!Array.isArray(points)||points.length<2)throw Error('No road route');
+ stopMotion();route=points;routeIndex=0;lastFix=performance.now();
+ $('details').textContent=Math.ceil(trip.duration/60)+' min · driving';
+ if(!rerouting){follow=true;panel(false)}
+ updatePath();camera()
+ }catch{
+  if(routeRequest!==request)return;
+  $('details').textContent=rerouting?'Could not update route. Retrying when off route.':'No driving route available. Try again or pick a point near a road.';
+  if(!rerouting)panel(true)
+ }finally{
+  clearTimeout(timeout);
+  if(routeRequest===request)routeRequest=null
+ }
 }
-tap('go',routeTo);
+tap('go',()=>routeTo());
 try{init()}catch(e){console.error(e);$('state').textContent='Map unavailable';toast('Open in a browser with WebGL enabled.')}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 

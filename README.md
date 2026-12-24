@@ -1,4 +1,4 @@
-﻿# Arc Drive
+# Arc Drive
 
 A static navigation map for mobile browsers. No build step, package installation or API key is required.
 
@@ -12,11 +12,11 @@ All local paths are relative, so a project URL under /repository-name/ works. Do
 
 ## Use
 
-Swipe up from the pill to search. Choose a result and tap the navigation icon to start. Use the crosshair to resume following after panning. The X beside the destination ends the route. The pink dot sits at the selected destination when visible and points toward it at the screen edge when outside the view. The N marker switches orientation. Day mode runs from 7 am to 7 pm local time.
+Swipe up from the pill to search. Choose a result and tap the navigation icon to start. Use the crosshair to resume following after panning. The X beside the destination ends the route. Search starts near your GPS location or the center of the map and expands if nothing matches. During navigation, the pink line ends at the road access point for the destination. The pink dot marks an offscreen destination at the edge of the map. The N marker switches orientation. Day mode runs from 7 am to 7 pm local time.
 
-The marker interpolates real GPS samples during navigation. It does not simulate driving. Map bends and junctions are stylized. The link from an off-road position to the route is a visual connection, not a driving instruction. No traffic, automatic rerouting or voice guidance. Keep the app foregrounded. Test while parked.
+The marker interpolates real GPS samples during navigation. It does not simulate driving. Map bends and junctions are stylized. Navigation requests a new route after consecutive accurate GPS fixes show that you have left the route. No traffic or voice guidance. Keep the app foregrounded. Test while parked.
 
 ## Data and hosting
 
-Map tiles use OpenFreeMap and OpenStreetMap. Photon receives place searches. OSRM receives route endpoints. Internet access is required. The service worker caches the interface only. Public endpoints have availability and usage limits. Review service policies and provision appropriate providers before higher-volume deployment. Keep map attribution and bundled licenses. GitHub Pages can expose the site publicly. No personal GPS tracks or account credentials are included.
+Map tiles use OpenFreeMap and OpenStreetMap. Photon receives place searches and the search area. OSRM receives route endpoints for routing and automatic rerouting. Internet access is required. The service worker caches the interface only. Public endpoints have availability and usage limits. Review service policies and provision appropriate providers before higher-volume deployment. Keep map attribution and bundled licenses. GitHub Pages can expose the site publicly. No personal GPS tracks or account credentials are included.
 

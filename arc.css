@@ -1,4 +1,4 @@
-﻿@font-face{font-family:Manrope;src:url(Manrope.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:Manrope;src:url(Manrope.ttf);font-weight:700;font-display:swap}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--ink:#252331;--glass:rgba(252,249,243,.74);--well:#ffffff9c;--hair:#fff9;--accent:#ff93b9;--safe:max(12px,env(safe-area-inset-bottom));--halo:#ffffffe0}
 body.night{--ink:#fff7fb;--glass:rgba(40,38,59,.78);--well:#ffffff12;--hair:#ffffff2d;--halo:#111128}
@@ -13,7 +13,7 @@ button:active{scale:.93}button:focus-visible{outline:3px solid #fa74a3}button sv
 .night #wash{background:linear-gradient(180deg,#17162d80,transparent 42%,#13122321)}
 #north,#end,#me{position:fixed;translate:-50% -50%;border-radius:50%;background:#14131b;color:white;box-shadow:0 1px 4px #0c07143b}
 #north{width:30px;height:30px;font-size:17px}
-#end{width:26px;height:26px;background:#ff78a7;border:2px solid #472239}
+#end{width:26px;height:26px;background:#ff72a5;border:2px solid #ffd2e1}
 #north:before,#end:before{content:'';position:absolute;inset:-8px}
 #me{width:43px;height:43px;border:1.5px solid #fff9;box-shadow:0 3px 10px #14092342}
 #me svg{width:31px;height:31px;transition:transform .3s}
@@ -44,4 +44,4 @@ aside button:hover:not(#handle){background:#ffbbd473}
 .maplibregl-ctrl-bottom-right{bottom:var(--safe);right:6px}.maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show){background:transparent;opacity:.65}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 #ribbon{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#me svg{transition:none}#sheet{border-radius:36px}form{border-radius:28px}
-#cancel,#erase{background:var(--well);box-shadow:inset 0 0 0 1px var(--hair)}#erase{width:34px;height:34px;margin-right:4px}#cancel{width:40px;height:40px}#trip{gap:10px}#go svg{fill:currentColor;stroke-width:1.6}#actions button{background:var(--well)}#actions button.active{background:#ffacc8}#results button,#stop{border-radius:24px}#end{box-shadow:0 0 0 2px #fff5,0 2px 7px #2d102650}#end.arrived{width:57px;height:57px;background:transparent;border:5px solid #ff78a7;pointer-events:none}#me{z-index:0}#sheet{border-radius:38px}
+#cancel,#erase{background:var(--well);box-shadow:inset 0 0 0 1px var(--hair)}#erase{width:34px;height:34px;margin-right:4px}#cancel{width:40px;height:40px}#trip{gap:10px}#go svg{fill:currentColor;stroke-width:1.6}#actions button{background:var(--well)}#actions button.active{background:#ffacc8}#results button,#stop{border-radius:24px}#end{box-shadow:0 0 0 2px #fff5,0 2px 7px #2d102650}#end.route-cap{background:transparent;border:0;box-shadow:none}#me{z-index:0}#sheet{border-radius:38px}
