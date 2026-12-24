@@ -1,0 +1,19 @@
+﻿<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#19192e"><title>Arc Drive</title><link rel="manifest" href="app.webmanifest"><link rel="stylesheet" href="map.css"><link rel="stylesheet" href="arc.css"></head>
+<body>
+<div id="map"></div><div id="wash"></div>
+<button id="north" aria-label="Switch to north up" title="Switch orientation">N</button>
+<button id="end" aria-label="Show destination" hidden></button>
+<button id="me" aria-label="Follow my position" hidden><svg viewBox="0 0 32 32"><path fill="white" stroke="white" stroke-width="2" stroke-linejoin="round" d="M16 4 26 26 16 21 6 26Z"/></svg></button>
+<div id="readout"><div id="distance"></div><div id="state" role="status">Locating…</div></div>
+<div id="message" role="status"></div>
+<div id="shade"></div>
+<button id="grip" aria-label="Search and controls" aria-expanded="false"><span></span></button>
+<aside id="sheet" aria-label="Navigation controls" inert>
+<button id="handle" aria-label="Close panel"><span></span></button>
+<form><button id="search" aria-label="Search places"></button><input id="query" aria-label="Place, address or coordinates" placeholder="Where to?" required maxlength="160" autocomplete="off" enterkeyhint="search"><button id="erase" type="button" aria-label="Clear search" hidden></button></form>
+<div id="results"></div>
+<section id="trip" hidden><div><strong id="title"></strong><div id="details"></div></div><button id="go" aria-label="Get driving route"></button><button id="cancel" aria-label="Clear destination"></button></section>
+<div id="actions"><button id="gps" aria-label="Locate me"></button><button id="orientation" aria-label="Toggle north up"></button><button id="less" aria-label="Zoom out"></button><button id="more" aria-label="Zoom in"></button><button id="full" aria-label="Full screen"></button><button id="about" aria-label="Map and privacy information"></button></div>
+<div id="help" hidden>Live location stays on this device unless you request a route. Map tiles reveal the area you view. Photon receives search terms. OSRM receives route endpoints. The fading pink connection to the road is a visual guide, not a drivable path. No traffic or spoken directions. <button id="stop">Stop GPS</button></div>
+</aside><script src="map.js"></script><script src="app.js"></script></body></html>
