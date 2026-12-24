@@ -38,7 +38,7 @@ for(let k of ['grip','handle']){
 tap('shade',()=>panel(false));tap('end',()=>panel(true));tap('about',()=>{$('help').hidden=!$('help').hidden;if(!$('help').hidden)$('help').scrollIntoView({block:'nearest'})});
 onkeydown=e=>{if(e.key==='Escape')panel(false)};
 let dark,position=null,dest=null,route=[],heading=0,northUp=false,follow=true,watch=null,ready=false,searchSeq=0,queued=false,zoom=18.45,map,routeIndex=0;
-let routeRequest=null,offRouteFixes=0,lastRouteRequest=-Infinity,routeMatch=null;
+let routeRequest=null,offRouteFixes=0,lastRouteRequest=-Infinity;
 const deg=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const routeColor='#ff72a5';
 function palette(){
@@ -194,7 +194,7 @@ function markers(){
  const n=edge('north',w/2+Math.sin(angle),h/2-Math.cos(angle));
  $('me').hidden=!position;
  if(position){
-  const p=map.project(routeMatch?.distance<=22?routeMatch.point:position);
+  const p=map.project(position);
   place('me',p.x,p.y);$('me').firstElementChild.style.transform='rotate('+(heading-map.getBearing())+'deg)'
  }
  $('end').hidden=!dest;
@@ -283,7 +283,7 @@ function drawRibbon(){
 }
 function updatePath(showDistance=true){
  if(!ready)return;
- routeMatch=position&&matchRoute(position,route,routeIndex);
+ const routeMatch=position&&matchRoute(position,route,routeIndex);
  displayPath=routeMatch?[routeMatch.point,...route.slice(routeMatch.index+1)]:[];
  if(routeMatch?.distance<=22)routeIndex=routeMatch.index;
  if(showDistance){
