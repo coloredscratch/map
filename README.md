@@ -12,7 +12,7 @@ All local paths are relative, so a project URL under /repository-name/ works. Do
 
 ## Use
 
-Swipe up from the pill to search. Choose a result and tap the navigation icon to start. Use the crosshair to resume following after panning. The X beside the destination ends the route. Search starts near your GPS location or the center of the map and expands if nothing matches. During navigation, the pink line ends at the road access point for the destination. The pink dot marks an offscreen destination at the edge of the map. The N marker switches orientation. Day mode runs from 7 am to 7 pm local time.
+Swipe up from the pill to search. Choose a result and tap the navigation icon to start. Use the crosshair to resume following after panning. The X beside the destination ends the route. Search starts near your GPS location or the center of the map and expands if nothing matches. During navigation, the pink line ends at the road access point for the destination. A solid pink pin marks the visible endpoint, and a pink dot marks an offscreen destination at the edge of the map. The N marker switches orientation. Day mode runs from 7 am to 7 pm local time.
 
 The marker interpolates real GPS samples during navigation. It does not simulate driving. Map bends and junctions are stylized. Navigation requests a new route after consecutive accurate GPS fixes show that you have left the route. No traffic or voice guidance. Keep the app foregrounded. Test while parked.
 

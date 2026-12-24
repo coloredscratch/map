@@ -211,9 +211,7 @@ function markers(){
   const forward=dx*Math.sin(a)-dy*Math.cos(a)>0;
   e=forward&&Number.isFinite(dx+dy)?edge('end',target.x,target.y):edge('end',w/2+Math.sin(a),h/2-Math.cos(a))
  }
- const lastSegment=displayPath.at(-2);
- $('end').classList.toggle('route-cap',visible&&!!lastSegment&&
-  displayPath.at(-1)===end&&meters(lastSegment,end)>.03);
+ $('end').classList.toggle('destination-pin',visible);
  if(Math.hypot(n[0]-e[0],n[1]-e[1])<35){
  if(n[1]<40||n[1]>h-60)place('north',n[0]+(n[0]>w/2?-44:44),n[1]);
  else place('north',n[0],n[1]+(n[1]>h/2?-44:44))}
