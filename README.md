@@ -18,7 +18,13 @@ The marker interpolates real GPS samples during navigation. It does not simulate
 
 ## Police sightings
 
-Enable Police sightings in the controls to see unverified community reports near the map center. The radius picker filters the feed's fixed 3 km lookup. This read-only feature sends the approximate map center directly to [Troy I. Lien’s feed](https://troylien.me/developers.html) while enabled and the page is visible. Regional restrictions apply. Reports disappear at expiry.
+Enable Police sightings in the controls to see unverified community reports near the map center. Searches up to 3 km use [Troy I. Lien’s feed](https://troylien.me/developers.html) directly and respect its regional restrictions. The 5, 10, 20 and 31 mile options use [codriver’s community incidents feed](https://codriver.io/developers) through a relay. Both searches send the approximate map center while enabled and the page is visible. Reports disappear at expiry.
+
+Run `node relay/local.mjs` from the repository and open [the local map](http://127.0.0.1:8080) to use the relay on this computer. Node.js 22 or newer is required.
+
+GitHub Pages serves static files. To enable wide searches on the published site, deploy the relay with `npx wrangler deploy --config relay/wrangler.toml` from an authenticated Cloudflare account. Set the `codriver-endpoint` meta tag in `index.html` to the deployed Worker's HTTPS URL ending in `/api/codriver`, then publish the updated page. The Worker configuration permits the existing GitHub Pages origin. Until the relay URL is configured, the local options remain available on GitHub Pages and the wider options indicate that a relay is needed.
+
+The codriver data is intended for personal, non-commercial use. [codriver terms](https://codriver.io/terms)
 
 ## Flock cameras
 

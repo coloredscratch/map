@@ -1,0 +1,7 @@
+name = "arc-drive-codriver"
+main = "codriver.mjs"
+compatibility_date = "2026-12-24"
+workers_dev = true
+
+[vars]
+MAP_ORIGIN = "https://coloredscratch.github.io"

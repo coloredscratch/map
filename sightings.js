@@ -6,14 +6,19 @@ function installSightings(map){
  const status=document.getElementById('sightings-status');
  const notice=document.getElementById('sightings-notice');
  const disclaimer=document.getElementById('sightings-disclaimer');
- const markers=new Map(),refreshMs=20000;
- let snapshot=null,request=null,timer=0,nextRequest=0,availability='';
+ const attribution=document.getElementById('sightings-source');
+ const relay=document.querySelector('meta[name=codriver-endpoint]')?.content.trim();
+ const markers=new Map(),localLimit=3000;
+ const nextRequest={local:0,wide:0},retryUntil={local:0,wide:0};
+ let snapshot=null,request=null,timer=0,availability='';
+ const selection=()=>Number(radius.querySelector('input:checked').value);
 
  function render(){
-  const maxDistance=Number(radius.querySelector('input:checked').value);
-  const now=snapshot?snapshot.serverTime+(performance.now()-snapshot.receivedAt)/1000:0;
+  const maxDistance=selection(),wide=maxDistance>localLimit;
+  const feed=snapshot?.wide===wide&&snapshot.radius>=maxDistance?snapshot:null;
+  const now=feed?feed.serverTime+(performance.now()-feed.receivedAt)/1000:0;
   const active=new Set();
-  for(const report of snapshot?.reports??[]){
+  for(const report of feed?.reports??[]){
    if(report.expiresAt<=now||report.distance>maxDistance)continue;
    active.add(report.id);
    let item=markers.get(report.id);
@@ -41,35 +46,52 @@ function installSightings(map){
    if(!active.has(id)){marker.remove();markers.delete(id)}
   }
   notice.hidden=!active.size;
-  disclaimer.textContent=active.size?snapshot.disclaimer:'';
+  if(active.size){
+   attribution.href=wide?'https://codriver.io/':'https://troylien.me/';
+   attribution.textContent=wide?'Community sightings via codriver':'Community sightings via Troy I. Lien';
+   disclaimer.textContent=feed.disclaimer
+  }else disclaimer.textContent='';
   const message=active.size?active.size+(active.size===1?' unverified sighting':' unverified sightings'):
-   snapshot?'':availability;
+   feed?'':wide&&!relay?'31-mile sightings require a configured codriver relay.':availability;
   if(status.textContent!==message)status.textContent=message
   status.hidden=!enabled.checked||!message
  }
 
  async function refresh(){
-  if(!enabled.checked||document.hidden||request||performance.now()<nextRequest)return;
-  nextRequest=performance.now()+refreshMs;
+  if(!enabled.checked||document.hidden||request)return;
+  const distance=selection(),wide=distance>localLimit,key=wide?'wide':'local';
+  if(wide&&!relay)return;
+  if(performance.now()<Math.max(nextRequest[key],retryUntil[key]))return;
+  nextRequest[key]=performance.now()+(wide?30000:20000);
   const controller=new AbortController();
-  request=controller;
+  request={controller,wide,distance};
   const timeout=setTimeout(()=>controller.abort(),10000);
   const center=map.getCenter().wrap();
   const params=new URLSearchParams({lat:center.lat.toFixed(3),lon:center.lng.toFixed(3)});
+  if(wide)params.set('radius',distance);
   const origin=new maplibregl.LngLat(Number(params.get('lon')),Number(params.get('lat')));
   try{
-   const response=await fetch('https://troylien.me/PHP/police-reports.php?'+params,{
+   const url=new URL(wide?relay:'https://troylien.me/PHP/police-reports.php',location.href);
+   url.search=params;
+   const response=await fetch(url,{
     signal:controller.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'
    });
-   if(request!==controller)return;
+   if(request?.controller!==controller)return;
+   if(response.status===429){
+    const header=response.headers.get('Retry-After');
+    const seconds=header&&/^\d+$/.test(header)?Number(header):Math.ceil((Date.parse(header)-Date.now())/1000);
+    retryUntil[key]=performance.now()+Math.max(30,Number.isFinite(seconds)?seconds:30)*1000;
+    throw Error('Sightings rate limited')
+   }
    const data=await response.json();
-   if(request!==controller)return;
+   if(request?.controller!==controller)return;
    if(data.countryRestricted||data.regionBlocked||data.locationPaused||data.reportingSuspended){
     availability='Sightings are unavailable in this area.';
     snapshot=null;
     return
    }
-   if(!response.ok||!Array.isArray(data.reports)||!Number.isFinite(data.serverTime)||typeof data.disclaimer!=='string'){
+   if(!response.ok||!Array.isArray(data.reports)||!Number.isFinite(data.serverTime)||
+    (!wide&&typeof data.disclaimer!=='string')){
     throw Error('Invalid sightings response')
    }
    const reports=[];
@@ -82,13 +104,14 @@ function installSightings(map){
      observedAt:Number.isFinite(report.lastConfirmedAt)?report.lastConfirmedAt:report.createdAt,
      confirmations:Number.isInteger(report.confirmationCount)?report.confirmationCount:0})
    }
-   snapshot={reports,serverTime:data.serverTime,receivedAt:performance.now(),disclaimer:data.disclaimer}
+   snapshot={reports,wide,radius:wide?distance:localLimit,serverTime:data.serverTime,receivedAt:performance.now(),
+    disclaimer:wide?'Sightings can be inaccurate or delayed. Park safely before interacting with the map.':data.disclaimer}
   }catch{
-   if(request!==controller)return;
-   snapshot=null;availability='Sightings feed unavailable.';
+   if(request?.controller!==controller)return;
+   snapshot=null;availability=wide?'codriver feed unavailable.':'Sightings feed unavailable.';
   }finally{
    clearTimeout(timeout);
-   if(request===controller){request=null;render()}
+   if(request?.controller===controller){request=null;render()}
   }
  }
 
@@ -97,7 +120,7 @@ function installSightings(map){
   radius.hidden=!enabled.checked;
   radius.disabled=!enabled.checked;
   if(!enabled.checked||document.hidden){
-   request?.abort();request=null;snapshot=null;render();
+   request?.controller.abort();request=null;snapshot=null;render();
    return
   }
   availability='';
@@ -105,7 +128,16 @@ function installSightings(map){
   timer=setInterval(()=>{render();void refresh()},1000)
  }
  enabled.onchange=sync;
- radius.onchange=render;
+ radius.onchange=()=>{
+  const distance=selection(),wide=distance>localLimit;
+  if(request&&(request.wide!==wide||(wide&&distance>request.distance))){
+   request.controller.abort();request=null
+  }
+  if(wide&&(!snapshot?.wide||distance>snapshot.radius)){
+   nextRequest.wide=Math.min(nextRequest.wide,performance.now()+3000)
+  }
+  availability='';render();void refresh()
+ };
  document.addEventListener('visibilitychange',sync);
  enabled.checked=false
 }
