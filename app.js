@@ -184,6 +184,7 @@ function init(){
  map.on('zoomend',e=>{if(e.originalEvent)zoom=map.getZoom()});
  map.on('contextmenu',e=>{choose(e.lngLat.toArray(),'Dropped pin');panel(true)});
  installSightings(map);
+ installCameras(map);
  markers();locate()
 }
 function moveCamera(options,ms=motionDuration,fly=false){

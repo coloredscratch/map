@@ -30,5 +30,10 @@
  <p>Shares the map center with the feed provider. Radius filters the feed’s 3 km lookup.</p>
  <p id="sightings-status" role="status" hidden></p>
 </section>
+<section id="camera-settings" aria-label="Flock cameras">
+ <label for="cameras-enabled"><input id="cameras-enabled" type="checkbox" autocomplete="off"> Flock cameras</label>
+ <p>Loads mapped cameras near the map center from Overpass. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></p>
+ <p id="camera-status" role="status" hidden></p>
+</section>
 <div id="help" hidden>Map tiles reveal the area you view. Photon receives your search and an approximate search area based on your location or map view. OSRM receives route endpoints when you start a route and when navigation reroutes. No traffic or spoken directions. <button id="stop">Stop GPS</button></div>
-</aside><script src="map.js"></script><script src="sightings.js"></script><script src="app.js"></script></body></html>
+</aside><script src="map.js"></script><script src="sightings.js"></script><script src="cameras.js"></script><script src="app.js"></script></body></html>

@@ -20,6 +20,10 @@ The marker interpolates real GPS samples during navigation. It does not simulate
 
 Enable Police sightings in the controls to see unverified community reports near the map center. The radius picker filters the feed's fixed 3 km lookup. This read-only feature sends the approximate map center directly to [Troy I. Lien’s feed](https://troylien.me/developers.html) while enabled and the page is visible. Regional restrictions apply. Reports disappear at expiry.
 
+## Flock cameras
+
+Enable Flock cameras in the controls and zoom in to see nearby license plate readers tagged as Flock Safety in OpenStreetMap. Camera lookups use a small area around the map center and are sent to Overpass while the overlay is enabled. The data depends on community mapping and may be incomplete. [OpenStreetMap contributors and license](https://www.openstreetmap.org/copyright)
+
 ## Data and hosting
 
 Map tiles use OpenFreeMap and OpenStreetMap. Photon receives place searches and the search area. OSRM receives route endpoints for routing and automatic rerouting. Internet access is required. The service worker caches the interface only. Public endpoints have availability and usage limits. Review service policies and provision appropriate providers before higher-volume deployment. Keep map attribution and bundled licenses. GitHub Pages can expose the site publicly. No personal GPS tracks or account credentials are included.
