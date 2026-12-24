@@ -250,7 +250,7 @@ function matchRoute(p,points,index){
 const ribbon=document.createElement('canvas'),pen=ribbon.getContext('2d');
 ribbon.id='ribbon';$('wash').after(ribbon);
 let displayPath=[],motion=0,lastFix=0,raw=null,rawHeading=0;
-let gpsSamples=[],gpsSegment=null,gpsTangent=[0,0,0],gpsCursor=0,gpsFrameTime=0,gpsDelay=380;
+let gpsTarget=null,gpsVelocity=[0,0,0],gpsResponse=115,gpsFrameTime=0,gpsHeading=0,headingResponse=220;
 function drawRibbon(){
  const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio,2);
  if(ribbon.width!==Math.round(w*dpr)||ribbon.height!==Math.round(h*dpr)){
@@ -341,48 +341,36 @@ function checkOffRoute(c){
 }
 function stopMotion(){
  cancelAnimationFrame(motion);motion=0;lastFix=0;
- gpsSamples=[];gpsSegment=null;gpsTangent=[0,0,0];
+ gpsTarget=null;gpsVelocity.fill(0);
  if(raw){position=raw;heading=rawHeading}
 }
 const angleDelta=(from,to)=>((to-from)%360+540)%360-180;
-function gpsSegmentEnd(){
- const [a,b,c]=gpsSamples;
- // Carry speed through nearby samples without extending past a reported fix.
- return gpsSegment??=b.coords.map((value,axis)=>{
-  const incoming=(value-a.coords[axis])/(b.time-a.time);
-  if(!c)return incoming;
-  const outgoing=(c.coords[axis]-value)/(c.time-b.time);
-  return incoming*outgoing>0?2*incoming*outgoing/(incoming+outgoing):0
- })
+function dampGPS(value,target,axis,time,response=gpsResponse){
+ // Retain velocity when a new fix arrives so the marker keeps gliding
+ // instead of easing to a stop at each sample.
+ const error=value-target,drift=(gpsVelocity[axis]+error/response)*time;
+ const decay=Math.exp(-time/response);
+ const nextError=(error+drift)*decay;
+ if(nextError*error<=0){gpsVelocity[axis]=0;return target}
+ gpsVelocity[axis]=(gpsVelocity[axis]-drift/response)*decay;
+ return target+nextError
 }
-function glideGPS(time){
+function stepGPS(time){
+ const target=gpsTarget;
  const elapsed=Math.max(0,time-gpsFrameTime);
  gpsFrameTime=Math.max(gpsFrameTime,time);
- const last=gpsSamples.at(-1),clockError=time-gpsDelay-gpsCursor-elapsed;
- // Adjust playback speed gently as the GPS update interval changes.
- const rate=clamp(1+clockError/420,.65,1.35)*clamp((last.time-gpsCursor)/40,.15,1);
- gpsCursor=Math.min(last.time,gpsCursor+elapsed*rate);
- while(gpsSamples.length>1&&gpsCursor>=gpsSamples[1].time){
-  gpsTangent=gpsSegmentEnd();
-  gpsSamples.shift();gpsSegment=null
- }
- const [a,b]=gpsSamples;
- let coords=a.coords;
- if(b){
-  const end=gpsSegmentEnd(),duration=b.time-a.time,t=clamp((gpsCursor-a.time)/duration,0,1),t2=t*t,t3=t2*t;
-  coords=a.coords.map((value,axis)=>{
-   const slope=(b.coords[axis]-value)/duration;
-   const start=gpsTangent[axis]*slope>0?
-    Math.sign(slope)*Math.min(Math.abs(gpsTangent[axis]),2*Math.abs(slope)):0;
-   return (2*t3-3*t2+1)*value+(t3-2*t2+t)*duration*start+
-    (-2*t3+3*t2)*b.coords[axis]+(t3-t2)*duration*end[axis]
-  })
- }
- position=coords.slice(0,2);
- const turn=angleDelta(heading,coords[2]);
- heading+=turn*(1-Math.exp(-elapsed/115));
- const atTarget=!b&&Math.abs(turn)<.1;
- if(atTarget)heading=coords[2];
+ position=[
+  dampGPS(position[0],position[0]+angleDelta(position[0],target[0]),0,elapsed),
+  dampGPS(position[1],target[1],1,elapsed)
+ ];
+ heading=dampGPS(heading,heading+angleDelta(heading,gpsHeading),2,elapsed,headingResponse)
+}
+function glideGPS(time){
+ stepGPS(time);
+ const target=gpsTarget;
+ const atTarget=meters(position,[position[0]+angleDelta(position[0],target[0]),target[1]])<.02
+  &&Math.abs(angleDelta(heading,gpsHeading))<.1;
+ if(atTarget){position=target;heading=gpsHeading;gpsVelocity.fill(0)}
  const track=follow&&!map.isMoving();
  updatePath(atTarget,!track);
  if(track)camera(0);
@@ -393,28 +381,22 @@ function fix(c){
  raw=next;lastFix=now;
  if(Number.isFinite(c.heading)&&c.speed>1)rawHeading=c.heading;
  checkOffRoute(c);
- const previous=gpsSamples.at(-1);
- const point=previous?[previous.coords[0]+angleDelta(previous.coords[0],next[0]),next[1]]:next;
- const relocate=previous&&meters(previous.coords,point)>180;
- if(!position||!previous||gap>5500||relocate||reducedMotion.matches){
-  const smoothTurn=!!position&&!reducedMotion.matches;
-  cancelAnimationFrame(motion);motion=0;
-  gpsSamples=[{time:now,coords:[...point,rawHeading]}];
-  gpsSegment=null;gpsTangent=[0,0,0];gpsCursor=now;gpsDelay=380;
-  position=point;
-  if(!smoothTurn)heading=rawHeading;
-  updatePath();camera(0);
- }else if(now>previous.time){
-  const atRest=!(c.speed>1)&&meters(previous.coords,point)<1.25;
-  const longitude=atRest?previous.coords[0]:point[0],latitude=atRest?previous.coords[1]:point[1];
-  const bearing=previous.coords[2]+angleDelta(previous.coords[2],rawHeading);
-  gpsSamples.push({time:now,coords:[longitude,latitude,bearing]});
-  gpsDelay+=(clamp(gap+110,260,1200)-gpsDelay)*.5;
-  updatePath()
+ const hadPosition=!!position;
+ if(!hadPosition||reducedMotion.matches){
+  cancelAnimationFrame(motion);motion=0;gpsTarget=next;gpsVelocity.fill(0);
+  position=next;heading=rawHeading;updatePath();camera(hadPosition?motionDuration:0);return
  }
- if(!motion&&(gpsSamples.length>1||Math.abs(angleDelta(heading,rawHeading))>=.1)){
-  gpsFrameTime=now;motion=requestAnimationFrame(glideGPS)
- }
+ if(motion)stepGPS(now);
+ const relocate=gap>5500||meters(position,[position[0]+angleDelta(position[0],next[0]),next[1]])>180;
+ if(relocate){
+  position=gpsTarget=next;gpsVelocity[0]=gpsVelocity[1]=0;
+  camera(0)
+ }else if(!gpsTarget||c.speed>1||meters(gpsTarget,next)>=1.25)gpsTarget=next;
+ gpsHeading=rawHeading;
+ gpsResponse=clamp(gap*.5,115,360);
+ headingResponse=clamp(gap*.55,220,480);
+ updatePath();
+ if(!motion){gpsFrameTime=now;motion=requestAnimationFrame(glideGPS)}
 }
 function locate(){
  if(!navigator.geolocation){$('state').textContent='Location unavailable';return}
