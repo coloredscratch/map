@@ -6,6 +6,11 @@
 <button id="end" aria-label="Show destination" hidden></button>
 <button id="me" aria-label="Follow my position" hidden><svg viewBox="0 0 32 32"><path fill="white" stroke="white" stroke-width="2" stroke-linejoin="round" d="M16 4 26 26 16 21 6 26Z"/></svg></button>
 <div id="readout"><div id="distance"></div><div id="state" role="status">Locating…</div></div>
+<div id="sightings-notice" hidden>
+ <a href="https://troylien.me/" target="_blank" rel="noopener noreferrer">Community sightings via Troy I. Lien</a>
+ <div>Unverified community reports</div>
+ <div id="sightings-disclaimer"></div>
+</div>
 <div id="message" role="status"></div>
 <div id="shade"></div>
 <button id="grip" aria-label="Search and controls" aria-expanded="false"><span></span></button>
@@ -15,5 +20,15 @@
 <div id="results"></div>
 <section id="trip" hidden><div><strong id="title"></strong><div id="details"></div></div><button id="go" aria-label="Get driving route"></button><button id="cancel" aria-label="Clear destination"></button></section>
 <div id="actions"><button id="gps" aria-label="Locate me"></button><button id="orientation" aria-label="Toggle north up"></button><button id="less" aria-label="Zoom out"></button><button id="more" aria-label="Zoom in"></button><button id="full" aria-label="Full screen"></button><button id="about" aria-label="Map and privacy information"></button></div>
+<section id="sightings-settings" aria-label="Police sightings">
+ <div class="sightings-options">
+  <label for="sightings-enabled"><input id="sightings-enabled" type="checkbox" autocomplete="off"> Police sightings</label>
+  <label for="sightings-radius">Radius <select id="sightings-radius" disabled>
+   <option value="500">500 m</option><option value="1000">1 km</option><option value="2000" selected>2 km</option><option value="3000">3 km</option>
+  </select></label>
+ </div>
+ <p>Shares the map center with the feed provider. Radius filters the feed’s 3 km lookup.</p>
+ <p id="sightings-status" role="status" hidden></p>
+</section>
 <div id="help" hidden>Map tiles reveal the area you view. Photon receives your search and an approximate search area based on your location or map view. OSRM receives route endpoints when you start a route and when navigation reroutes. No traffic or spoken directions. <button id="stop">Stop GPS</button></div>
-</aside><script src="map.js"></script><script src="app.js"></script></body></html>
+</aside><script src="map.js"></script><script src="sightings.js"></script><script src="app.js"></script></body></html>

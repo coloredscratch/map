@@ -183,6 +183,7 @@ function init(){
  map.on('rotatestart',e=>{if(e.originalEvent)follow=false});
  map.on('zoomend',e=>{if(e.originalEvent)zoom=map.getZoom()});
  map.on('contextmenu',e=>{choose(e.lngLat.toArray(),'Dropped pin');panel(true)});
+ installSightings(map);
  markers();locate()
 }
 function moveCamera(options,ms=motionDuration,fly=false){
