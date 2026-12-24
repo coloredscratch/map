@@ -6,7 +6,7 @@ body{margin:0;overflow:hidden;overscroll-behavior:none;font:700 16px Manrope,sys
 body.night{background:#19192e}
 button,input{font:inherit;color:inherit;appearance:none;border:0;padding:0;background:none}
 button{display:grid;place-items:center;cursor:pointer;touch-action:manipulation;transition:background var(--motion-feedback) var(--motion-ease),scale var(--motion-feedback) var(--motion-ease)}
-button:active{scale:.93}button:focus-visible{outline:3px solid #fa74a3}button svg{width:23px;height:23px;pointer-events:none}
+button:active:not(#me,.flock-camera,.sighting-dot){scale:.93}button:focus-visible{outline:3px solid #fa74a3}button svg{width:23px;height:23px;pointer-events:none}
 [hidden]{display:none!important}
 #map,#wash,#shade{position:fixed;inset:0}
 #wash{pointer-events:none;background:linear-gradient(180deg,#f1e8cf45,transparent 35%,transparent 75%,#382a3712)}
@@ -95,6 +95,7 @@ aside button:hover:not(#handle){background:#ffbbd473}
 }
 .sighting-popup .maplibregl-popup-content{background:var(--glass);color:var(--ink);font:700 13px/1.45 Manrope,system-ui;padding:10px 24px 10px 12px}
 .sighting-popup strong{font-size:13px}
+.sighting-popup a{color:inherit}
 .sighting-popup .maplibregl-popup-close-button{color:var(--ink)}
 @media(prefers-reduced-motion:reduce){.sighting-dot::before{animation:none}}
 

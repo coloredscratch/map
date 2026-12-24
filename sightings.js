@@ -6,7 +6,6 @@ function installSightings(map){
  const status=document.getElementById('sightings-status');
  const notice=document.getElementById('sightings-notice');
  const disclaimer=document.getElementById('sightings-disclaimer');
- const attribution=document.getElementById('sightings-source');
  const relay=document.querySelector('meta[name=codriver-endpoint]')?.content.trim();
  const markers=new Map(),localLimit=3000;
  const nextRequest={local:0,wide:0},retryUntil={local:0,wide:0};
@@ -20,17 +19,25 @@ function installSightings(map){
   const active=new Set();
   for(const report of feed?.reports??[]){
    if(report.expiresAt<=now||report.distance>maxDistance)continue;
-   active.add(report.id);
-   let item=markers.get(report.id);
+   const key=(wide?'wide:':'local:')+report.id;
+   active.add(key);
+   let item=markers.get(key);
    if(!item){
     const element=document.createElement('button'),details=document.createElement('div');
     element.type='button';element.className='sighting-dot';
     const heading=document.createElement('strong'),age=document.createElement('div');
     heading.textContent='Unverified police sighting';
     details.append(heading,age);
+    if(wide){
+     const credit=document.createElement('a'),guidance=document.createElement('div');
+     credit.href='https://codriver.io/';credit.target='_blank';credit.rel='noopener noreferrer';
+     credit.textContent='Community sightings via codriver';
+     guidance.textContent=feed.disclaimer;
+     details.append(credit,guidance)
+    }
     const popup=new maplibregl.Popup({className:'sighting-popup',offset:15,maxWidth:'240px'}).setDOMContent(details);
     const marker=new maplibregl.Marker({element}).setLngLat(report.point).setPopup(popup).addTo(map);
-    item={marker,age,element,point:report.point};markers.set(report.id,item)
+    item={marker,age,element,point:report.point};markers.set(key,item)
    }
    if(item.point!==report.point){item.marker.setLngLat(report.point);item.point=report.point}
    const minutes=Math.max(0,Math.floor((now-report.observedAt)/60));
@@ -45,12 +52,8 @@ function installSightings(map){
   for(const [id,{marker}] of markers){
    if(!active.has(id)){marker.remove();markers.delete(id)}
   }
-  notice.hidden=!active.size;
-  if(active.size){
-   attribution.href=wide?'https://codriver.io/':'https://troylien.me/';
-   attribution.textContent=wide?'Community sightings via codriver':'Community sightings via Troy I. Lien';
-   disclaimer.textContent=feed.disclaimer
-  }else disclaimer.textContent='';
+  notice.hidden=wide||!active.size;
+  disclaimer.textContent=notice.hidden?'':feed.disclaimer;
   const message=active.size?active.size+(active.size===1?' unverified sighting':' unverified sightings'):
    feed?'':wide&&!relay?'31-mile sightings require a configured codriver relay.':availability;
   if(status.textContent!==message)status.textContent=message
