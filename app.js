@@ -14,7 +14,10 @@ function icon(k){return '<svg fill="none" stroke="currentColor" stroke-width="2.
 for(const k in glyph)if($(k)){$(k).innerHTML=icon(k);$(k).title=$(k).ariaLabel}
 let toastId;
 function toast(s){$('message').textContent=s;clearTimeout(toastId);toastId=setTimeout(()=>$('message').textContent='',4200)}
-const sheet=$('sheet'),input=$('query');
+const sheet=$('sheet'),input=$('query'),shade=$('shade');
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const motionDuration=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-duration'));
+const easeOut=t=>1-(1-t)**3;
 function panel(on){
  document.body.classList.toggle('open',on);sheet.inert=!on;$('grip').setAttribute('aria-expanded',String(on));
  if(!on)input.blur();else sheet.scrollTop=0
@@ -25,13 +28,17 @@ for(let k of ['grip','handle']){
  el.onpointermove=e=>{
   if(!start)return;
   const dy=e.clientY-start.y;if(Math.abs(dy)<5&&!drag)return;
-  drag=true;let height=sheet.offsetHeight+28,offset=(opening?height:0)+dy;
+  drag=true;let height=sheet.offsetHeight+40,offset=(opening?height:0)+dy;
   sheet.style.transition='none';sheet.style.transform='translate(-50%,'+(offset<0?offset*.1:Math.min(offset,height))+'px)';
+  shade.style.transition='none';shade.style.visibility='visible';
+  shade.style.opacity=String(1-clamp(offset/height,0,1));
  };
  el.onpointerup=el.onpointercancel=e=>{
   if(!start)return;let dy=e.clientY-start.y;
   let moved=e.type!='pointercancel'&&(Math.abs(dy)>42||Math.abs(dy)>12&&Math.abs(dy)/(performance.now()-start.t)>.42);
-  sheet.style.transition='';sheet.style.transform='';if(drag)panel(moved?dy<0:!opening);start=null
+  sheet.style.transition='';sheet.style.transform='';
+  shade.style.transition='';shade.style.visibility='';shade.style.opacity='';
+  if(drag)panel(moved?dy<0:!opening);start=null
  };
  el.onclick=e=>{if(!drag||e.detail===0)panel(opening)}
 }
@@ -177,9 +184,13 @@ function init(){
  map.on('contextmenu',e=>{choose(e.lngLat.toArray(),'Dropped pin');panel(true)});
  markers();locate()
 }
-function camera(ms=400){
+function moveCamera(options,ms=motionDuration,fly=false){
+ const settings={...options,duration:reducedMotion.matches?0:ms,easing:easeOut};
+ if(fly&&!reducedMotion.matches)map.flyTo(settings);else map.easeTo(settings)
+}
+function camera(ms){
  if(!position||!follow)return;
- map.easeTo({center:position,offset:[0,Math.round(innerHeight*.245)],pitch:60,bearing:northUp?0:heading,zoom,duration:ms,essential:true})
+ moveCamera({center:position,offset:[0,Math.round(innerHeight*.245)],pitch:60,bearing:northUp?0:heading,zoom},ms)
 }
 function navSize(){return clamp(43*2**((map.getZoom()-18.45)*.33),26,54)}
 function markers(){
@@ -334,20 +345,20 @@ function fix(c){
  if(Number.isFinite(c.heading)&&c.speed>1)rawHeading=c.heading;
  checkOffRoute(c);
  cancelAnimationFrame(motion);
- if(!prev||route.length<2||gap>5500||meters(prev,next)>180||matchMedia('(prefers-reduced-motion: reduce)').matches){
-  position=next;heading=rawHeading;updatePath();camera(prev?650:0);return
+ if(!prev||gap>5500||meters(prev,next)>180||reducedMotion.matches){
+  position=next;heading=rawHeading;motion=0;updatePath();camera(prev?motionDuration:0);return
  }
  const delta=(((rawHeading-heading)%360+540)%360)-180,initial=heading;
  const duration=clamp(gap,250,1450);
  const target=meters(prev,next)<1.25&&!(c.speed>1)?prev:next;
  const tick=time=>{
-  if(!position||!route.length)return;
+  if(!position)return;
   const t=clamp((time-now)/duration,0,1),progress=t*.76+.24*t*t*(3-2*t);
   position=mix(prev,target,progress);heading=initial+delta*progress;
-  updatePath(false);
+  updatePath(t===1);
   if(follow&&!map.isZooming()&&!map.isRotating()&&!map.isMoving())camera(0);
   if(t<1)motion=requestAnimationFrame(tick);
-  else{motion=0;updatePath()}
+  else motion=0
  };
  // Refresh the distance on GPS fixes and at the end of each animation.
  updatePath();motion=requestAnimationFrame(tick)
@@ -367,8 +378,8 @@ tap('gps',()=>{panel(false);follow=true;if(!position||watch==null)locate();else{
 tap('me',()=>$('gps').click());
 tap('stop',()=>{navigator.geolocation.clearWatch(watch);cancelRouting();stopMotion();raw=watch=position=null;$('gps').classList.remove('active');$('state').textContent='Location off';updatePath();panel(false)});
 tap('north',()=>{$('orientation').click()});
-tap('orientation',()=>{northUp=!northUp;$('orientation').classList.toggle('active',northUp);if(position){follow=true;camera()}else map.easeTo({bearing:northUp?0:29});toast(northUp?'North up':'Heading up')});
-for(let [id,f] of [['less',-1],['more',1]])tap(id,()=>{zoom=clamp(map.getZoom()+f*.75,3,20);if(position&&follow)camera(200);else map.easeTo({zoom,duration:200})});
+tap('orientation',()=>{northUp=!northUp;$('orientation').classList.toggle('active',northUp);if(position){follow=true;camera()}else moveCamera({bearing:northUp?0:29});toast(northUp?'North up':'Heading up')});
+for(let [id,f] of [['less',-1],['more',1]])tap(id,()=>{zoom=clamp(map.getZoom()+f*.75,3,20);if(position&&follow)camera();else moveCamera({zoom})});
 if(!document.fullscreenEnabled)$('full').hidden=true;
 tap('full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();panel(false)}catch{panel(false);toast('Full screen unavailable')}});
 function result(t){let p=document.createElement('p');p.textContent=t;$('results').replaceChildren(p)}
@@ -376,11 +387,11 @@ function cancelRouting(){
  routeRequest?.abort();routeRequest=null;queued=false;offRouteFixes=0;lastRouteRequest=-Infinity
 }
 function choose(xy,name){
- stopMotion();cancelRouting();searchSeq++;dest={xy,name};route=[];routeIndex=0;$('trip').hidden=false;$('results').replaceChildren();$('title').textContent=name;
+ cancelRouting();searchSeq++;dest={xy,name};route=[];routeIndex=0;$('trip').hidden=false;$('results').replaceChildren();$('title').textContent=name;
  $('details').textContent=position?'Ready to route':'Location needed for routing';input.value='';$('erase').hidden=true;updatePath();markers();
- if(!position){map.flyTo({center:xy,zoom:17,duration:800})}
+ if(!position)moveCamera({center:xy,zoom:17},motionDuration*2,true)
 }
-tap('cancel',()=>{stopMotion();cancelRouting();searchSeq++;dest=null;route=[];$('trip').hidden=true;updatePath();markers()});
+tap('cancel',()=>{cancelRouting();searchSeq++;dest=null;route=[];$('trip').hidden=true;updatePath();markers()});
 input.oninput=()=>{$('erase').hidden=!input.value;searchSeq++;$('results').replaceChildren()};
 tap('erase',()=>{input.value='';input.oninput();input.focus()});
 async function findPlaces(query,[lon,lat],ticket){
@@ -426,7 +437,7 @@ async function routeTo(rerouting=false){
  const data=await response.json(),trip=data.routes?.[0],points=trip?.geometry?.coordinates;
  if(routeRequest!==request)return;
  if(!response.ok||data.code!=='Ok'||!Array.isArray(points)||points.length<2)throw Error('No road route');
- stopMotion();route=points;routeIndex=0;lastFix=performance.now();
+ route=points;routeIndex=0;
  $('details').textContent=Math.ceil(trip.duration/60)+' min · driving';
  if(!rerouting){follow=true;panel(false)}
  updatePath();camera()
